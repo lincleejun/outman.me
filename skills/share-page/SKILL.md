@@ -1,6 +1,6 @@
 ---
 name: share-page
-description: Publish an HTML page (report, diff, mockup, chart) to share.outman.cc and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish to a third-party artifact host.
+description: Build, check and publish HTML pages (report, review, plan, explainer, diff, chart, dashboard) on share.outman.cc in the house style and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish to a third-party artifact host.
 ---
 
 # share-page
@@ -12,22 +12,79 @@ on each machine. Never edit the copy.
 
 ## Use when
 
-- Any HTML page is meant for someone else to open: report, diff, mockup, chart, dashboard, prototype.
+- Any HTML page is meant for someone else to open: report, review, plan, explainer, diff, chart, dashboard.
 - The user says "share", "send them", "give me a link", "publish this", or asks for something viewable.
 - The user asks what was shared before, wants an old page back, or wants to search past work.
 
 Never use the Artifact tool or any third-party host for pages meant for others. The same rule is
 in `RULE.md`, which `install.sh` writes into the global `~/.claude/CLAUDE.md` between markers.
 
+## Build a page
+
+Pages are copies of `template.html`. It carries the kit: the house style (dark by default, light toggle) and a
+small script for the table of contents, sorting, filters, tabs, code, diagrams, math and footnotes. You write
+content, not CSS.
+
+1. `./share new <path>.html` copies the template. Change only: `<title>` (the page's name in history), the
+   `.bar` title and meta (source such as `repo@sha`, date), everything inside `<main>`, the footer date.
+   Keep the kit style block (`id="kit"`) and kit script block (`id="kit-js"`) byte-for-byte. The page style
+   block (`id="page"`) is for layout only: grid columns, widths. Never a color, font, border, button or card.
+2. Read `gallery.html`: every component rendered, with markup to copy. Then open the closest whole page:
+
+   | The page is | Start from |
+   | --- | --- |
+   | numbers, results, A/B or judge comparisons | `examples/report.html` |
+   | a code review, a bug and its fix | `examples/review.html` |
+   | a plan, options, a decision to make | `examples/plan.html` |
+   | how something works, architecture, lifecycle | `examples/explainer.html` |
+
+3. Lay it out:
+   - Conclusion first: one `.callout` with the answer, then `.kpis`. After that one `section.sec` per question,
+     each with `id` and `data-toc` (the left rail builds itself).
+   - Pick the component by the shape of the information:
+
+     | Shape | Component |
+     | --- | --- |
+     | items compared on several columns | `.tbl` table, `th[data-sort]`, `td.num`, filters `.chips[data-filter]` |
+     | ranked numbers; a ceiling or baseline | `.hbars` with `i[data-n]`; `data-ref` line, `.base` row |
+     | a difference with a confidence interval | `.ci` (table rows or inside a `.kpi`) |
+     | a matrix of scores | `td.div` (good/bad around a midpoint), `td.heat`, `td.na` for no data |
+     | A vs B pairs | `.split`, `.vd`, `.dots`, `.media` for video |
+     | a procedure / a history | `ol.steps` / `ol.timeline` |
+     | status of checks / rules to follow | `ul.checks` / `ul.rules` (要 / 不要) |
+     | options to choose from | `.options` with `.rec` on the one you suggest |
+     | metadata, settings | `dl.kv` |
+     | real code / a change | `figure.code` with `data-ln` `data-hl` / `pre.diff` |
+     | flow, sequence, state, data model, schedule | `figure.dia` + `pre.mermaid` |
+     | a formula / where a fact comes from | `.math` / `.cite[data-src]` or `.src` |
+
+   - Colors have fixed meanings: `.a/.b/.t` only for the two arms of a pair and a tie; `.g1–.g4` for neutral
+     groups (data splits, cohorts, series); `ok/warn/err` for status; accent (`.hot`) for the one thing to look at.
+   - Fold long material (raw quotes, logs, full tables) into `details.fold`. Put quotes, foreign-language data
+     and logs in `<q>` or under `data-ste="off"`, so the writing check skips them.
+   - Do not invent numbers. Label illustrative data 示例数据. Give every number a source.
+   - Mermaid: escape `<` and `>` in the source. No back edges across subgraphs (use a dashed `-.->` to a node
+     outside it, or say it in the caption). At most 12 nodes per diagram; ER at most 6 relations, short labels.
+   - Write in the user's language. One fact per sentence: at most 45 汉字 or 25 English words (steps 35 / 20),
+     at most 6 sentences per paragraph, no filler (进行优化 → 优化, 赋能, 闭环, 综上所述, utilize → use).
+4. `./share check <page.html>` prints `L<line> [rule] message | text`. Fix the warnings and check again, at most
+   two rounds; then keep the page and tell the user what is left. It warns, it never blocks.
+5. Open the file in a browser to look at it. `file://` works; fonts, mermaid, highlight.js and KaTeX load from
+   jsdelivr only when the page uses them, and offline the page shows their source text.
+
+HTML the user hands you, or a page that must not use the kit, is published as it is; ignore the kit warnings.
+
 ## Publish
 
-1. Write a **self-contained** page: inline CSS, inline SVG, data-URI images. External scripts only from cdnjs / jsdelivr. Give it a `<title>` — that is its name in history.
-2. `./share publish page.html` (optional second arg sets the title).
-3. Reply with the printed `https://share.outman.cc/share/<id>` link. Say it expires 90 days after publishing.
+1. `./share publish <page.html> [title]` runs the check (warnings on stderr), swaps the draft footer
+   (`本地草稿 · 未发布`) for the published one with today's date, and uploads. The title defaults to `<title>`.
+2. Reply with the printed `https://share.outman.cc/share/<id>` link. Say it expires 90 days after publishing.
+   Ids are content hashes: the same bytes give the same link.
 
 Auth is the user's GitHub login: the CLI sends `gh auth token`, and the worker only accepts tokens of its
-`SHARE_OWNER`. "not logged in to GitHub" means run `gh auth login`; a 401 on publish means the gh account
-is not the owner named in `share/wrangler.toml`. There is no key to configure on the machine.
+`SHARE_OWNER`. "not logged in to GitHub" means run `gh auth login`. A failed upload prints
+`publish failed: <reason>`: `unauthorized: not owner` means the gh account is not the owner named in
+`share/wrangler.toml`; `empty or >4MB` means the page is too large. There is no key to configure on the machine.
 
 ## History
 
