@@ -1,6 +1,6 @@
 ---
 name: share-page
-description: Build, check and publish HTML pages (report, review, plan, explainer, diff, chart, dashboard) on share.outman.cc in the house style and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish to a third-party artifact host.
+description: Build, check and publish HTML pages (report, review, plan, explainer, diff, chart, dashboard) on share.outman.cc in the house style and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish a static page to a third-party artifact host (collaborative or live-data work uses Claude Artifact types instead, see RULE.md).
 ---
 
 # share-page
@@ -12,12 +12,14 @@ on each machine. Never edit the copy.
 
 ## Use when
 
-- Any HTML page is meant for someone else to open: report, review, plan, explainer, diff, chart, dashboard.
+- A static HTML page is meant for someone else to open: report, review, plan, explainer, diff, chart or dashboard snapshot.
 - The user says "share", "send them", "give me a link", "publish this", or asks for something viewable.
 - The user asks what was shared before, wants an old page back, or wants to search past work.
 
-Never use the Artifact tool or any third-party host for pages meant for others. The same rule is
-in `RULE.md`, which `install.sh` writes into the global `~/.claude/CLAUDE.md` between markers.
+Never use the Artifact tool or any third-party host for static pages meant for others. Exception: work
+people keep editing together or that shows live data (Sheets, Docs, Slides, Data, Design, Whiteboards) uses a
+Claude Artifact type, not this skill, until the user asks to move it here. The same rule is in `RULE.md`,
+which `install.sh` writes into the global `~/.claude/CLAUDE.md` between markers.
 
 ## Build a page
 
