@@ -41,8 +41,13 @@ content, not CSS.
    | how something works, architecture, lifecycle | `examples/explainer.html` |
 
 3. Lay it out:
-   - Conclusion first: one `.callout` with the answer, then `.kpis`. After that one `section.sec` per question,
-     each with `id` and `data-toc` (the left rail builds itself).
+   - Conclusion first: the `h1` states the finding, not the topic. Then one `.callout` with the answer, then `.kpis`.
+     When a mechanism or a ranking carries the answer, put one picture that sums it up on the first screen
+     (`figure.replay`, `.hbars`, `figure.dia`). After that one `section.sec` per question, each with `id` and `data-toc`
+     (the left rail builds itself).
+   - Each `h2` states its section's point ("缓存命中率 94%，未命中多在冷启动"), not a label ("缓存"); `small` holds the scope.
+   - `.eyebrow` is optional: use it only for a real source (run id, repo path), never as decoration.
+   - It must read at 400px wide with no sideways page scroll: wide tables in `.tbl`, wide drawings in `figure.dia` or `.fr`.
    - Pick the component by the shape of the information:
 
      | Shape | Component |
@@ -58,6 +63,7 @@ content, not CSS.
      | metadata, settings | `dl.kv` |
      | real code / a change | `figure.code` with `data-ln` `data-hl` / `pre.diff` |
      | flow, sequence, state, data model, schedule | `figure.dia` + `pre.mermaid` |
+     | events in order: a request path, a state machine, a retry loop | `figure.replay` (hand-drawn SVG + step captions + Play) |
      | a formula / where a fact comes from | `.math` / `.cite[data-src]` or `.src` |
 
    - Colors have fixed meanings: `.a/.b/.t` only for the two arms of a pair and a tie; `.g1–.g4` for neutral
@@ -65,6 +71,10 @@ content, not CSS.
    - Fold long material (raw quotes, logs, full tables) into `details.fold`. Put quotes, foreign-language data
      and logs in `<q>` or under `data-ste="off"`, so the writing check skips them.
    - Do not invent numbers. Label illustrative data 示例数据. Give every number a source.
+   - Replay (`figure.replay`, gallery 回放图): use it when the order is the point. Mermaid output cannot be stepped.
+     Draw the SVG by hand with a `viewBox`; color only through the kit classes (`.nd .ed .tok .co .at .vals`), no `fill`.
+     4–12 steps, one event each, something visibly changes each step; the caption says what happened and why.
+     It opens on the last step (the whole picture) and prints that way. Copy the gallery example and edit coordinates.
    - Mermaid: escape `<` and `>` in the source. No back edges across subgraphs (use a dashed `-.->` to a node
      outside it, or say it in the caption). At most 12 nodes per diagram; ER at most 6 relations, short labels.
    - Write in the user's language. One fact per sentence: at most 45 汉字 or 25 English words (steps 35 / 20),

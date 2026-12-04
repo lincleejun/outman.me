@@ -45,7 +45,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:56px}
-body{margin:0;background:var(--well);color:var(--ink-2);font:14px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--well);color:var(--ink-2);font:15px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:1.5px solid var(--accent-2);outline-offset:1px}
@@ -74,8 +74,8 @@ main{min-width:0;max-width:1180px;padding:28px 32px 96px}
 }
 
 /* type */
-h1{margin:0;color:var(--ink);font:600 24px/1.3 var(--sans);letter-spacing:-.015em}
-h2{margin:0;color:var(--ink);font:600 18px/1.35 var(--sans);letter-spacing:-.01em}
+h1{margin:0;color:var(--ink);font:600 28px/1.25 var(--sans);letter-spacing:-.015em}
+h2{margin:0;color:var(--ink);font:600 19px/1.35 var(--sans);letter-spacing:-.01em}
 h3{margin:24px 0 8px;color:var(--ink);font:600 14px var(--sans)}
 h4{margin:0 0 6px;color:var(--ink);font:600 13.5px var(--sans)}
 h1 small,h2 small,h3 small{margin-left:10px;color:var(--dim);font:400 12px var(--mono);letter-spacing:0}
@@ -333,6 +333,51 @@ pre.mermaid{margin:0;padding:0;border:0;background:none;text-align:center;color:
 pre.mermaid[data-done]{color:var(--muted);text-align:left}
 pre.mermaid[data-done]:has(svg){text-align:center}
 
+/* replay: a hand-drawn svg that steps through events. Adapted from nicobailon/visual-explainer (MIT).
+   figure.replay > svg[viewBox] + .player(ol.cap>li[data-n] · button[data-go=-1] · button[data-play] · input[type=range] · button[data-go=1]) + figcaption
+   in the svg: g.nd (rect.sh, text, text.sub, text.kind; .key) · path.ed (.dash; pathLength="1" draws in) · text.el (.l/.r) · g.co (circle+text) ·
+   rect.bnd + text.bnd-t · rect.slot (.is-on) · circle.tok (style="offset-path:path('…');--dur;--d") · g.at (shown only on its steps) · g.vals > text (one per step)
+   data-s="N" = appears at step N; "0 3 5" = drawn from the start, lit on 3 and 5. Opens on the last step; Play replays from step 1 */
+figure.replay{margin:12px 0;padding:16px;background:var(--paper);border:1px solid var(--rule);border-radius:12px}
+figure.replay>.fr{overflow-x:auto}
+figure.replay svg{display:block;width:100%;min-width:var(--min,640px);height:auto;font:500 15px var(--sans)}
+figure.replay figcaption{margin-top:10px;color:var(--dim);font:11px var(--mono)}
+.replay .nd .sh{fill:var(--paper-3);stroke:var(--rule-2);stroke-width:1.5;transition:stroke .3s var(--ease)}
+.replay .nd.key .sh{fill:var(--accent-wash);stroke:var(--accent-line)}
+.replay .nd text{fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-weight:600}
+.replay .nd .sub,.replay .el,.replay .bnd-t,.replay .vals text{fill:var(--dim);font:500 12px var(--mono);font-weight:400}
+.replay .nd .kind{fill:var(--faint);font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.replay .ed{fill:none;stroke:var(--faint);stroke-width:1.6;marker-end:url(#rp-ah)}
+.replay .ed.dash{stroke-dasharray:6 5}
+.replay .el{text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.replay .el.l{text-anchor:end}.replay .el.r{text-anchor:start}
+.replay .co circle{fill:var(--paper);stroke:var(--rule-2);stroke-width:1.5}
+.replay .co text{fill:var(--dim);font:600 11px var(--mono);text-anchor:middle;dominant-baseline:central}
+.replay .co.now circle{fill:var(--accent);stroke:var(--accent)}.replay .co.now text{fill:var(--well)}
+.replay .bnd{fill:none;stroke:var(--rule-2);stroke-dasharray:5 4}
+.replay .slot{fill:var(--paper-2);stroke:var(--rule-2)}.replay .slot.is-on{fill:var(--accent-wash);stroke:var(--accent)}
+.replay [data-s]{transition:opacity .45s var(--ease),stroke-dashoffset .6s var(--ease)}
+.replay [data-s]:not(.on){opacity:.15}
+.replay g[data-s]:not(.on) text,.replay text[data-s]:not(.on){opacity:0}
+.replay path[pathLength][data-s]{stroke-dasharray:1;stroke-dashoffset:1}
+.replay path[pathLength][data-s].on{stroke-dashoffset:0}
+.replay .ed[data-s]:not(.on){marker-end:none}
+.replay .nd.now>.sh{stroke:var(--accent);stroke-width:2}
+.replay:not(.full) .ed.now{stroke:var(--accent);stroke-width:2.4}
+.replay .tok{fill:var(--accent);visibility:hidden}
+.replay:not(.still) .tok.now{visibility:visible;animation:rp-run var(--dur,900ms) ease-in-out var(--d,0ms) both}
+@keyframes rp-run{from{offset-distance:0%;opacity:0}10%,75%{opacity:1}to{offset-distance:100%;opacity:0}}
+.replay .at{transition:opacity .3s var(--ease)}.replay .at:not(.now){opacity:0}.replay .at.now{transition-delay:var(--d,0ms)}
+.replay .vals text{transition:none}.replay .vals text.on:has(~text.on){opacity:0}
+.replay .player{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:8px 10px;margin-top:12px}
+.replay .cap{grid-column:1/-1;margin:0;padding:0;list-style:none;min-height:3.2em;color:var(--ink-2)}
+.replay .cap li::before{content:attr(data-n);margin-right:10px;color:var(--accent-2);font:600 11px var(--mono)}
+.replay .player button{padding:3px 11px;border:1px solid var(--rule-2);border-radius:7px;color:var(--muted);font:11.5px var(--mono)}
+.replay .player button:hover{color:var(--accent-2);border-color:var(--accent-line)}
+.replay .player input{min-width:0;accent-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.replay .tok{display:none}}
+@media print{.replay .player button,.replay .player input{display:none}.replay [data-s]:not(.on),.replay g[data-s]:not(.on) text,.replay text[data-s]:not(.on){opacity:1}.replay path[pathLength][data-s]{stroke-dashoffset:0}.replay .tok,.replay .vals text:not(:last-child){display:none}}
+
 td code,th code{white-space:nowrap;overflow-wrap:normal}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);color:var(--ghost);font:11px var(--mono)}
 @media print{.bar,.rail,.chips,.theme-btn,.copy{display:none}.app{display:block}}
@@ -351,8 +396,7 @@ td code,th code{white-space:nowrap;overflow-wrap:normal}
 <nav class="rail" aria-label="目录"></nav>
 <main>
 
-<p class="eyebrow">分类 · 范围</p>
-<h1>页面标题</h1>
+<h1>标题直接写结论</h1>
 <p class="lede">一两句话：这页回答什么问题，数据从哪来。</p>
 
 <div class="callout"><b>结论</b><p>先给答案，后面各节给证据。</p></div>
@@ -534,6 +578,31 @@ td code,th code{white-space:nowrap;overflow-wrap:normal}
       else fig?.classList.remove("scroll");
     }
   }
+  // replay: step through figure.replay (adapted from nicobailon/visual-explainer, MIT). Opens on the full picture; Play replays from step 1
+  const reps=$$("figure.replay");
+  if(reps.length&&!$("#rp-ah")) document.body.insertAdjacentHTML("beforeend",'<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="rp-ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs></svg>');
+  reps.forEach(fig=>{
+    const parts=$$("[data-s]",fig),caps=$$(".cap li",fig),range=$("input[type=range]",fig),play=$("[data-play]",fig);
+    const n=caps.length;let i=0,timer=null;
+    if(!n) return;
+    if(range){range.min=0;range.max=n-1}
+    const show=k=>{
+      i=Math.max(0,Math.min(n-1,k));fig.classList.remove("still");
+      for(const el of parts){const s=el.dataset.s.trim().split(/\s+/).map(Number);el.classList.toggle("on",s[0]<=i+1);el.classList.toggle("now",s.includes(i+1))}
+      caps.forEach((c,j)=>c.hidden=j!==i);fig.classList.toggle("full",i===n-1);if(range) range.value=i;
+    };
+    const stop=()=>{clearInterval(timer);timer=null;if(play) play.textContent="播放"};
+    fig.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){stop();show(i+ +b.dataset.go)}});
+    range?.addEventListener("input",()=>{stop();show(+range.value)});
+    play?.addEventListener("click",()=>{
+      if(timer) return stop();
+      if(i===n-1) show(0);
+      play.textContent="暂停";timer=setInterval(()=>i<n-1?show(i+1):stop(),3200);
+    });
+    show(n-1);fig.classList.add("still"); // full picture at rest; tokens run only once the reader steps
+    addEventListener("beforeprint",()=>{stop();show(n-1);fig.classList.add("still")});
+  });
+
   drawDiagrams();
 })();
 </script>
