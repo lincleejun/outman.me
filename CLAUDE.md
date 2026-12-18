@@ -10,7 +10,7 @@ This repo is the infra for **outman.cc**. Read this first; `README.md` has the h
 | Add a redirect on outman.cc | `site/vercel.json` |
 | Add a sub-project at `<name>.outman.cc` | `scripts/new-project.sh <name> <dir>` (needs `bunx vercel login` + `gh` login; the CNAME is made by `.github/workflows/dns.yml`), then add an entry to `projects.json` |
 | Open a terminal on the home machine from any browser | `https://term.outman.cc` (Cloudflare Access login). Page is `term/index.html`, served by `ttyd -I` on that machine (`~/Library/LaunchAgents/cc.outman.term.plist`, tunnel `cc.outman.term-tunnel.plist`); edit the page, then `launchctl kickstart -k gui/$UID/cc.outman.term`. xterm.js by default (ghostty-web 0.4.0 has no mouse reporting, so TUIs can't be clicked); `?engine=ghostty` opts in. Each tab is a fresh `zsh -l`; run `herdr` yourself to attach the persistent workspace |
-| Share an HTML page with someone | `skills/share-page/share publish page.html` → `https://share.outman.cc/share/<id>`. Skill dir is the source of truth; machines run `scripts/install.sh` to get a copy. one CLI `share publish|list|get|grep|sync`, `RULE.md` |
+| Share an HTML page with someone | `skills/share-page/share publish page.html` → `https://share.outman.cc/share/<id>`; a page that gets updated: `--as <name>` (one link, replaced in place), `--keep` (no expiry, never archived). Skill dir is the source of truth; machines run `scripts/install.sh` to get a copy. one CLI `share publish|list|get|grep|sync`, `RULE.md` |
 | Read a web page's full text (never WebFetch, it summarises) | `skills/fetch-page/fetch <url>` → markdown on stdout, html+md kept in `~/.cache/outman/fetch/`. `--all` for whole body. `guard.sh` + `hook.json` block WebFetch (PreToolUse); `install.sh` registers it. |
 | Change the share worker | `share/worker.js` · run `node share/test.mjs` · push to `main` → `.github/workflows/share.yml` deploys |
 | Change share retention | `share/wrangler.toml` → `TTL_DAYS` (hard cap from creation, `0` = forever) |
@@ -43,5 +43,5 @@ Never introduce a `.env` or a key file; if a new flow needs a key, give it a wor
 
 - Never write private hostnames into this repo (files, JSON, commits, this doc). They exist only in the Cloudflare dashboard.
 - The site must not call GitHub or social APIs. No follower/repo counts, no social handles unless deliberately added to `projects.json`.
-- Shared pages must be self-contained HTML. Share via `share.outman.cc`, never a third-party artifact host.
+- Shared pages must be self-contained HTML. Share via `share.outman.cc`, never a third-party artifact host (the exceptions are in `skills/share-page/RULE.md`).
 - Keep it small: static HTML, one worker, one script per flow. Add a build step only when a real need shows up.

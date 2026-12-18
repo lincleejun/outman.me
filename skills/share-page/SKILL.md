@@ -1,6 +1,6 @@
 ---
 name: share-page
-description: Build, check and publish HTML pages (report, review, plan, explainer, diff, chart, dashboard) on share.outman.cc in the house style and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish a static page to a third-party artifact host (collaborative or live-data work uses Claude Artifact types instead, see RULE.md).
+description: Build, check and publish HTML pages (report, review, plan, explainer, diff, chart, dashboard) on share.outman.cc in the house style and hand back the link; list, search and download pages shared earlier. Use whenever a page is meant for someone else to open, or when asked what was shared before — never publish a static page to a third-party artifact host (collaborative or live-data work, and pages a reader writes back to, use Claude Artifacts instead, see RULE.md). A page people come back to gets one fixed link with `publish --as`.
 ---
 
 # share-page
@@ -16,10 +16,22 @@ on each machine. Never edit the copy.
 - The user says "share", "send them", "give me a link", "publish this", or asks for something viewable.
 - The user asks what was shared before, wants an old page back, or wants to search past work.
 
-Never use the Artifact tool or any third-party host for static pages meant for others. Exception: work
-people keep editing together or that shows live data (Sheets, Docs, Slides, Data, Design, Whiteboards) uses a
-Claude Artifact type, not this skill, until the user asks to move it here. The same rule is in `RULE.md`,
-which `install.sh` writes into the global `~/.claude/CLAUDE.md` between markers.
+Never use a Claude artifact or any third-party host for static pages meant for others. Exceptions, both in
+`RULE.md` (which `install.sh` writes into the global `~/.claude/CLAUDE.md` between markers): work people keep
+editing together or that shows live data uses a Claude Artifact type; a page its reader must write back to
+(pick, tick, comment) is a Claude artifact when every reader can open one.
+
+## First: how long will the page stay relevant?
+
+| The page | Publish with |
+| --- | --- |
+| serves one moment: a review, a meeting, one decision | `./share publish page.html` (a new link each time) |
+| is opened again and updated (itinerary, tracker, status page, a daily or weekly series), read by people outside the user's claude.ai organization | `./share publish page.html --as <name>` (one link, replaced in place) |
+| the same, read only by the user or their claude.ai organization | not this skill: a Claude artifact (`RULE.md`) |
+| the same, and must outlive the archive job | add `--keep` |
+
+Ask before the first publish, not after the third link. An update to a page already sent to someone is always
+`--as`: a new link leaves the reader on the old content.
 
 ## Build a page
 
@@ -91,7 +103,16 @@ HTML the user hands you, or a page that must not use the kit, is published as it
 1. `./share publish <page.html> [title]` runs the check (warnings on stderr), swaps the draft footer
    (`本地草稿 · 未发布`) for the published one with today's date, and uploads. The title defaults to `<title>`.
 2. Reply with the printed `https://share.outman.cc/share/<id>` link. Say it expires 90 days after publishing.
-   Ids are content hashes: the same bytes give the same link.
+   Ids are content hashes: the same bytes give the same link, and any edit gives a new one.
+3. Living page: `./share publish <page.html> [title] --as <name> [--keep]`. The link is
+   `https://share.outman.cc/share/<name>` (a letter, then 2-63 of `a-z 0-9 -`; not 16 hex characters). Publishing
+   the same name again replaces the page; stderr then says `updated in place`. If it says that on what you meant
+   as a new page, the name was taken: `./share list <name>` shows what you replaced, the old bytes are gone.
+   The footer becomes `更新于 <date>`. Without `--keep` the link ends when the weekly archive job takes the
+   page, 30 days after its last publish. With `--keep` it has no expiry and is never archived, and it stays kept
+   on later publishes without the flag. A name can be guessed and a hash cannot: use a name that does not give
+   the page away if it should not be found. Remove a page with
+   `curl -X DELETE -H "Authorization: Bearer $(gh auth token)" https://share.outman.cc/share/<name>`.
 
 Auth is the user's GitHub login: the CLI sends `gh auth token`, and the worker only accepts tokens of its
 `SHARE_OWNER`. "not logged in to GitHub" means run `gh auth login`. A failed upload prints

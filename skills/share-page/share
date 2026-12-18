@@ -4,6 +4,7 @@
 #   share new <page.html>               copy template.html to start a page (components: gallery.html, whole pages: examples/)
 #   share check <page.html>... [--strict]  writing (STE) + kit checks; warnings only, --strict exits 1 on any
 #   share publish <page.html> [title]   check, then upload → prints https://share.outman.cc/share/<id>   (expires 90 days after publish)
+#         [--as <name>] [--keep]        living page: one link, share/<name>, each publish replaces it; --keep = never expires
 #   share list [pattern]                everything, newest first: date · id · title · live|archive   (pattern: title/id/date)
 #   share get <id> [out.html]           download by id; live first, then archive
 #   share grep <pattern>                full-text search inside archived pages
@@ -45,20 +46,31 @@ case "$cmd" in
     echo "$out  (components: $here/gallery.html · whole pages: $here/examples/)" ;;
   check) python3 "$here/check.py" "$@" ;;
   publish)
-    need_gh; file=${1:?usage: share publish <page.html> [title]}
+    slug=""; keep=""; pos=()
+    while [ $# -gt 0 ]; do case "$1" in
+      --as) slug=${2:?--as needs a name}; shift 2 ;;
+      --keep) keep=1; shift ;;
+      *) pos+=("$1"); shift ;;
+    esac; done
+    set -- ${pos[@]+"${pos[@]}"}
+    [ -z "$keep" ] || [ -n "$slug" ] || { echo "--keep needs --as <name>: only a named page can stay forever" >&2; exit 1; }
+    need_gh; file=${1:?usage: share publish <page.html> [title] [--as <name>] [--keep]}
     # the upload copy gets the published footer; warnings go to stderr and never block
     up=$(mktemp); trap 'rm -f "$up"' EXIT
-    python3 "$here/check.py" --publish "$file" "$up" >&2
-    q=""; [ -n "${2:-}" ] && q="?title=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote_plus(sys.argv[1]))' "$2")"
-    resp=$(curl -sS --fail-with-body -X POST "$base/share$q" "${auth[@]}" --data-binary @"$up") || { echo "publish failed: $resp" >&2; exit 1; }
+    python3 "$here/check.py" --publish "$file" "$up" ${slug:+--living} ${keep:+--keep} >&2
+    q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.urlencode([(k,v) for k,v in zip(("title","slug","keep"),sys.argv[1:]) if v]))' "${2:-}" "$slug" "$keep")
+    resp=$(curl -sS --fail-with-body -X POST "$base/share${q:+?$q}" "${auth[@]}" --data-binary @"$up") || { echo "publish failed: $resp" >&2; exit 1; }
+    # an older worker ignores ?slug and answers with a hash link: that is not the page the caller asked for
+    if [ -n "$slug" ]; then case "$resp" in *"\"id\":\"$slug\""*|*"\"id\": \"$slug\""*) ;; *) echo "publish failed: the worker did not take --as $slug (deploy share/worker.js first); it answered $resp" >&2; exit 1 ;; esac; fi
+    case "$resp" in *'"updated":true'*) echo "updated in place (same link)" >&2 ;; esac
     printf '%s\n' "$resp" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' ;;
   list) sync 2>/dev/null || true; { live; archived; } | sort -r | grep -i -- "${1:-.}" || echo "(nothing matched)" ;;
   get)
     id=${1:?usage: share get <id> [out.html]}; out=${2:-$id.html}
     if curl -sf -o "$out" "$base/share/$id"; then echo "$out  (live)"; exit; fi
-    sync; f=$(archived | awk -v id="$id" '$2==id {print $NF}' | head -1)
+    sync; f=$(archived | awk -F'  ' -v id="$id" '$2==id {print $NF}' | tail -1)   # a named page can have a copy per month: newest
     [ -n "$f" ] && cp "$cache/$f" "$out" && echo "$out  (archive $f)" || { echo "not found: $id" >&2; exit 1; } ;;
-  grep) sync; grep -ril --include='*.html' -e "${1:?usage: share grep <pattern>}" "$cache" | while read -r f; do archived | awk -v id="$(basename "$f" .html)" '$2==id'; done ;;
+  grep) sync; grep -ril --include='*.html' -e "${1:?usage: share grep <pattern>}" "$cache" | while read -r f; do archived | awk -F'  ' -v f="${f#"$cache"/}" '$NF==f'; done | sort -u ;;
   sync) sync; echo "synced → $cache" ;;
   *) sed -n '2,11p' "$0"; [ "$cmd" = help ] || exit 1 ;;
 esac

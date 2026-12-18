@@ -1,5 +1,5 @@
 // Archive share pages to disk, then delete them from KV.
-// Rule: anything older than MAX_DAYS, plus the oldest until the rest fits in MAX_MB.
+// Rule: anything older than MAX_DAYS, plus the oldest until the rest fits in MAX_MB. Pages published with keep stay.
 // Then prune archived files older than KEEP_DAYS from the archive tree (git history still has them).
 // usage: GH_TOKEN=$(gh auth token) node share/archive.mjs [dir=./archive]   (a GitHub token of the worker's SHARE_OWNER)
 import { mkdir, writeFile, appendFile, access, readFile, rm } from "node:fs/promises";
@@ -7,7 +7,8 @@ import { join } from "node:path";
 
 const num = (v, d) => (v === undefined || v === "" ? d : +v);
 
-export function select(items, { maxDays = 30, maxMB = 500, now = Date.now() } = {}) {
+export function select(all, { maxDays = 30, maxMB = 500, now = Date.now() } = {}) {
+  const items = all.filter((i) => !i.keep);
   const old = items.filter((i) => now - Date.parse(i.at) > maxDays * 86400e3);
   const rest = items.filter((i) => !old.includes(i)).sort((a, b) => a.at.localeCompare(b.at));
   let total = rest.reduce((s, i) => s + (i.bytes || 0), 0);
@@ -24,7 +25,8 @@ async function main(dir = process.argv[2] || "./archive") {
     const sub = join(dir, it.at.slice(0, 7));
     const file = join(sub, `${it.id}.html`);
     await mkdir(sub, { recursive: true });
-    if (!(await access(file).then(() => true, () => false))) {
+    // a hash id never changes content, so an existing copy is reused; a slug may have been republished: replace it
+    if (it.slug || !(await access(file).then(() => true, () => false))) {
       const r = await fetch(it.url);
       if (!r.ok) { console.warn(`skip ${it.id}: ${r.status}`); continue; }
       await writeFile(file, Buffer.from(await r.arrayBuffer()));

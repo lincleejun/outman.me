@@ -8,6 +8,7 @@ const env = {
   SHARES: {
     put: async (k, v, o = {}) => kv.set(k, { v, m: o.metadata }),
     get: async (k) => kv.get(k)?.v ?? null,
+    getWithMetadata: async (k) => ({ value: kv.get(k)?.v ?? null, metadata: kv.get(k)?.m ?? null }),
     delete: async (k) => kv.delete(k),
     list: async () => ({ keys: [...kv].map(([name, { m }]) => ({ name, metadata: m })) }),
   },
@@ -59,6 +60,34 @@ assert.equal(list.count, 2);
 assert.ok(list.items.some((i) => i.title === "custom"));
 assert.equal((await worker.fetch(new Request(url, { method: "DELETE", headers: auth }), env, ctx)).status, 204);
 assert.equal((await worker.fetch(new Request(url), env, ctx)).status, 410);
+
+// living pages: a slug keeps one link across publishes; keep drops the TTL
+kv.clear();
+const opts = new Map();
+const env2 = { ...env, TTL_DAYS: "90", SHARES: { ...env.SHARES, put: async (k, v, o = {}) => { opts.set(k, o); kv.set(k, { v, m: o.metadata }); } } };
+const first = await (await worker.fetch(post("<title>trip</title>v1", auth, "?slug=trip-2027"), env2, ctx)).json();
+assert.deepEqual(first, { id: "trip-2027", url: "https://share.test/share/trip-2027", updated: false, keep: false });
+assert.equal(opts.get("trip-2027").expirationTtl, 90 * 86400, "a slug without keep still expires");
+const second = await (await worker.fetch(post("<title>trip</title>v2", auth, "?slug=trip-2027&keep=1"), env2, ctx)).json();
+assert.equal(second.url, first.url, "an update must not move the link");
+assert.equal(second.updated, true);
+assert.equal(await (await worker.fetch(new Request(first.url), env2, ctx)).text(), "<title>trip</title>v2", "the old link serves the new content");
+assert.equal(opts.get("trip-2027").expirationTtl, undefined, "keep means no TTL");
+assert.deepEqual([kv.get("trip-2027").m.slug, kv.get("trip-2027").m.keep], [true, true]);
+assert.equal(kv.size, 1);
+// keep is sticky: forgetting the flag on a later update must not put the page back on the road to deletion
+const third = await (await worker.fetch(post("<title>trip</title>v3", auth, "?slug=trip-2027"), env2, ctx)).json();
+assert.equal(third.keep, true);
+assert.equal(opts.get("trip-2027").expirationTtl, undefined, "an update without keep must not restore the TTL");
+assert.equal(kv.get("trip-2027").m.keep, true);
+await worker.fetch(post("<title>trip</title>v2", auth, "?slug=trip-2027"), env2, ctx);
+// a slug can never shadow a content-hash id, and a stranger can't take one
+for (const bad of ["abcdef0123456789", "ab", "Trip", "9lives", "a/b", ""]) {
+  assert.equal((await worker.fetch(post("x", auth, `?slug=${encodeURIComponent(bad)}`), env2, ctx)).status, 400, `slug ${bad}`);
+}
+assert.equal((await worker.fetch(post("x", auth, "?keep=1"), env2, ctx)).status, 400, "keep without a slug would pile up forever");
+assert.equal((await worker.fetch(post("x", { authorization: `Bearer ${OTHER_TOKEN}` }, "?slug=trip-2027"), env2, ctx)).status, 401);
+assert.equal(await (await worker.fetch(new Request(first.url), env2, ctx)).text(), "<title>trip</title>v2");
 console.log("ok");
 
 // archive selection rule
@@ -74,6 +103,9 @@ const items = [
 assert.deepEqual(select(items, { maxDays: 30, maxMB: 100, now }).map((i) => i.id), ["a"]);
 assert.deepEqual(select(items, { maxDays: 30, maxMB: 7, now }).map((i) => i.id), ["a", "b"]);
 assert.deepEqual(select(items, { maxDays: 30, maxMB: 0.5, now }).map((i) => i.id), ["a", "b", "c", "d"]);
+// kept pages are never archived (archiving deletes the live link), however old or large
+const kept = [...items, { id: "k", at: day(400), bytes: 9 * 1048576, keep: true }];
+assert.deepEqual(select(kept, { maxDays: 30, maxMB: 0.5, now }).map((i) => i.id), ["a", "b", "c", "d"]);
 
 // prune: files past KEEP_DAYS leave the tree and the index
 const { prune } = await import("./archive.mjs");

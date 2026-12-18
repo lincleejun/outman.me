@@ -2,7 +2,8 @@
 """share check — warn about a page before it is shared. Standard library only.
 
   check.py page.html [--strict]       print warnings; --strict exits 1 when there are any
-  check.py --publish page.html out    same checks, then write the upload copy to out (draft footer → published)
+  check.py --publish page.html out [--living] [--keep]
+                                      same checks, then write the upload copy to out (draft footer → published)
 
 Writing rules are adapted from ASD-STE100 (Simplified Technical English): short sentences, short paragraphs,
 plain words. Text that is not the author's prose is skipped: q, code, pre, kbd, script, style, svg,
@@ -162,18 +163,23 @@ def report(path, warnings):
 DRAFT_FOOT = re.compile(r'<footer class="foot">本地草稿 · 未发布 · [^<]*</footer>')
 
 
-def published(html, today=None):
-    """The upload copy: a draft footer becomes the published one (date + expiry)."""
-    today = today or datetime.date.today()
-    return DRAFT_FOOT.sub(f'<footer class="foot">share.outman.cc · {today.isoformat()} · 90 天后过期</footer>', html, count=1)
+def published(html, today=None, living=False, keep=False):
+    """The upload copy: a draft footer becomes the published one. A living page (publish --as) shows when it was
+    last updated, because its reader comes back and must know how fresh it is."""
+    day = (today or datetime.date.today()).isoformat()
+    tail = f"{day} · 90 天后过期"
+    if living:
+        tail = f"更新于 {day}" + (" · 长期有效" if keep else "")
+    return DRAFT_FOOT.sub(f'<footer class="foot">share.outman.cc · {tail}</footer>', html, count=1)
 
 
 def main(argv):
-    if argv[:1] == ["--publish"] and len(argv) == 3:
+    if argv[:1] == ["--publish"] and len(argv) >= 3:
         src, out = argv[1], argv[2]
+        living, keep = "--living" in argv[3:], "--keep" in argv[3:]
         html = Path(src).read_text()
         report(src, (kit(html) if 'id="kit"' in html else []) + writing(html))
-        Path(out).write_text(published(html))
+        Path(out).write_text(published(html, living=living, keep=keep))
         return 0
     strict = "--strict" in argv
     files = [a for a in argv if a != "--strict"]

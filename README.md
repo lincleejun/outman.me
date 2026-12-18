@@ -23,7 +23,7 @@ Worker because it needs KV, not a build.
 | --- | --- |
 | `site/` | Static site. Content is `site/data/projects.json`; the page renders it with no external API calls. |
 | `site/vercel.json` | Redirects: `/setup`, `/gh`, `/share`. |
-| `share/` | Worker: `POST /share` → `{id,url}`, `GET /share/<id>`. Retention = `TTL_DAYS` in wrangler.toml (default 90, hard cap from creation, `0` = forever). Auth is your GitHub identity: a token of `SHARE_OWNER` (wrangler.toml) may `POST`, `GET /share` (list: title, date, size) and `DELETE /share/<id>`; no shared secret. `node share/test.mjs` is the check. |
+| `share/` | Worker: `POST /share` → `{id,url}`, `GET /share/<id>`; `POST /share?slug=<name>[&keep=1]` keeps one link and replaces the page (`keep`: no TTL, never archived). Retention = `TTL_DAYS` in wrangler.toml (default 90, hard cap from creation, `0` = forever). Auth is your GitHub identity: a token of `SHARE_OWNER` (wrangler.toml) may `POST`, `GET /share` (list: title, date, size) and `DELETE /share/<id>`; no shared secret. `node share/test.mjs` is the check. |
 | `scripts/new-project.sh` | New Vercel project + `<name>.outman.cc` + deploy. The Cloudflare CNAME is made by `.github/workflows/dns.yml`, so no key on the machine. |
 | `.github/workflows/share.yml` | Deploys the worker on push to `share/**`. |
 | `share/archive.mjs` + `.github/workflows/archive.yml` | Weekly: pages older than 30 days (or the oldest once KV passes 500MB) are copied into the private `share-archive` repo (pushed straight to its `main`, no PR), then deleted from KV. Archived files older than `KEEP_DAYS` (90) are pruned from the tree. Short-term stays in KV, long-term lives in git. |
