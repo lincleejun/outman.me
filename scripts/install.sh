@@ -9,7 +9,7 @@ command -v gh >/dev/null || { echo "need gh:  brew install gh && gh auth login";
 for d in skills/*/; do n=$(basename "$d"); rm -rf ~/.claude/skills/"$n"; mkdir -p ~/.claude/skills; cp -R "$d" ~/.claude/skills/"$n"; echo "skill: $n installed"; done
 
 # 2. rules → ~/.claude/CLAUDE.md, between markers so re-install replaces the block
-for r in skills/*/RULE.md; do
+for r in skills/*/RULE.md rules/*.md; do  # rules/ = standing rules that belong to no skill
   tag=$(sed -n 's/<!-- \(outman:[^:]*\):start -->/\1/p' "$r")
   python3 - "$r" "$tag" <<'PY'
 import os,re,sys
